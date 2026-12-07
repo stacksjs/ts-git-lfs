@@ -1,3 +1,22 @@
+[Compare changes](https://github.com/stacksjs/ts-git-lfs/compare/v0.1.4...v0.1.5)
+
+## ✨ Features
+
+- **storage**: scan LFS objects with OID-keyed verdict cache ([28c3562](https://github.com/stacksjs/ts-git-lfs/commit/28c3562)) _(by Chris Breuer <chrisbreuer93@gmail.com>)_ ([#1](https://github.com/stacksjs/ts-git-lfs/issues/1))
+
+## 💚 Continuous Integration
+
+- name the Pantry publish token PANTRY_TOKEN ([6e94a45](https://github.com/stacksjs/ts-git-lfs/commit/6e94a45)) _(by Chris <chrisbreuer93@gmail.com>)_
+
+## 🔧 Chores
+
+- release v0.1.5 ([27ba739](https://github.com/stacksjs/ts-git-lfs/commit/27ba739)) _(by Chris Breuer <chrisbreuer93@gmail.com>)_
+
+## Contributors
+
+- _Chris <chrisbreuer93@gmail.com>_
+- _Chris Breuer <chrisbreuer93@gmail.com>_
+
 [Compare changes](https://github.com/stacksjs/ts-git-lfs/compare/v0.1.3...v0.1.4)
 
 ## 🐛 Bug Fixes
