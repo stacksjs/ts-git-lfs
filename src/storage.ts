@@ -18,10 +18,21 @@
  */
 
 import type { Oid } from './oid'
+import type { ObjectScanner, ScanVerdict } from './scanner'
 import { mkdir, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { createReadStream } from 'node:fs'
 import { join } from 'node:path'
 import { isValidOid, objectPathSegments, verifyObject } from './oid'
+import { VerdictCache } from './scanner'
+
+export interface ObjectStoreOptions {
+  /** Optional scanner invoked after `verifyObject` and before storing bytes. */
+  scanner?: ObjectScanner
+  /** OID-keyed verdict cache; defaults to an in-memory `VerdictCache` when `scanner` is set. Pass `false` to disable. */
+  verdictCache?: VerdictCache | false
+  /** Maximum cached OID verdicts when using the default cache. Defaults to 10,000. */
+  maxCachedVerdicts?: number
+}
 
 export interface StoredObject {
   oid: Oid
@@ -73,7 +84,20 @@ export interface ObjectStoreLike {
  * tree behind.
  */
 export class ObjectStore {
-  constructor(private readonly root: string) {}
+  private readonly scanner?: ObjectScanner
+  private readonly verdictCache?: VerdictCache
+
+  constructor(private readonly root: string, options: ObjectStoreOptions = {}) {
+    this.scanner = options.scanner
+    if (options.scanner && options.verdictCache !== false) {
+      this.verdictCache = options.verdictCache ?? new VerdictCache(options.maxCachedVerdicts)
+    }
+  }
+
+  /** Clear cached OID scan verdicts (e.g. after reloading a signature database). */
+  invalidateVerdictCache(oid?: Oid): void {
+    this.verdictCache?.invalidate(oid)
+  }
 
   /** The absolute path an object would have. */
   pathFor(oid: Oid): string {
@@ -135,6 +159,24 @@ export class ObjectStore {
 
     const oid = verified.oid
     const destination = this.pathFor(oid)
+
+    if (this.scanner) {
+      const dbVersion = this.scanner.dbVersion?.()
+      let verdict: ScanVerdict | undefined = this.verdictCache?.get(oid, dbVersion)
+      if (!verdict) {
+        try {
+          verdict = await this.scanner.scan(bytes, { oid, size: verified.size })
+        }
+        catch (error) {
+          verdict = { clean: false, reason: `Scanner failed: ${error instanceof Error ? error.message : String(error)}` }
+        }
+        this.verdictCache?.set(oid, verdict, dbVersion)
+      }
+      if (!verdict.clean) {
+        const detail = verdict.signature ? `${verdict.signature} detected` : (verdict.reason ?? 'Object rejected by malware scanner')
+        return { ok: false, oid, reason: `Object rejected: ${detail}` }
+      }
+    }
 
     // Already there, and content-addressed, so it is the same bytes by
     // definition. Writing again would be work for no change.
